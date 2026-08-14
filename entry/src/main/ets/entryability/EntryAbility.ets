@@ -1,4 +1,4 @@
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, Configuration, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
@@ -11,7 +11,7 @@ export default class EntryAbility extends UIAbility {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
   }
 
-  onConfigurationUpdate(config: ConfigurationConstant.Configuration): void {
+  onConfigurationUpdate(config: Configuration): void {
     // 系统深色/浅色切换时，若用户选择了「跟随系统」则同步更新应用主题
     ThemeManager.getInstance().onSystemConfigurationChange();
     hilog.info(DOMAIN, 'testTag', 'onConfigurationUpdate');

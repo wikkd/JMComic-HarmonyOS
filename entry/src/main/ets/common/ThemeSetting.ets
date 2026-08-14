@@ -6,7 +6,12 @@
  */
 import { ThemeManager, ThemeModeKey } from '../common/ThemeManager';
 
-const THEME_OPTIONS: { key: ThemeModeKey; label: string }[] = [
+interface ThemeOption {
+  key: ThemeModeKey;
+  label: string;
+}
+
+const THEME_OPTIONS: ThemeOption[] = [
   { key: 'system', label: '跟随系统' },
   { key: 'light', label: '浅色' },
   { key: 'dark', label: '深色' },
@@ -36,7 +41,7 @@ export struct ThemeSetting {
       .width('100%')
 
       Row({ space: 8 }) {
-        ForEach(THEME_OPTIONS, (opt) => {
+        ForEach(THEME_OPTIONS, (opt: ThemeOption) => {
           Text(opt.label)
             .fontSize(14)
             .fontColor(this.themeMode === opt.key ? $r('app.color.text_on_accent') : $r('app.color.text_secondary'))
@@ -46,7 +51,7 @@ export struct ThemeSetting {
             .onClick(() => {
               this.onSelect(opt.key);
             })
-        }, (opt: { key: ThemeModeKey; label: string }) => opt.key)
+        }, (opt: ThemeOption) => opt.key)
       }
       .width('100%')
       .margin({ top: 14 })

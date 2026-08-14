@@ -6,11 +6,15 @@
  *  - 'light'   强制浅色
  *  - 'dark'    强制深色
  *
- * 通过调用 ApplicationContext.setColorMode() 让系统资源（resource 目录下的
+ * 通过调用 UIAbilityContext.setColorMode() 让系统资源（resource 目录下的
  * base/dark 颜色）自动切换，同时把当前模式写入 AppStorage('themeMode'),
  * 供页面中需要动态计算的资源引用使用。
+ *
+ * 颜色模式说明：
+ *  - COLOR_MODE_LIGHT(1) / COLOR_MODE_DARK(0) 强制应用为对应模式
+ *  - COLOR_MODE_NOT_SET(-1) 不覆盖系统，资源自动在 base/dark 之间切换（即跟随系统）
  */
-import { ConfigurationConstant } from '@kit.AbilityKit';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 
 export type ThemeModeKey = 'system' | 'light' | 'dark';
@@ -21,19 +25,18 @@ const THEME_PREF_NAME: string = 'JMComicTheme';
 const THEME_MODE_KEY: string = 'themeMode';
 
 /**
- * 根据用户选择或系统状态解析实际生效的深/浅色模式
+ * 根据用户选择解析实际生效的颜色模式
  * @param mode 用户偏好
- * @param isSystemDark 系统当前是否为深色
  */
-export function resolveColorMode(mode: ThemeModeKey, isSystemDark: boolean): ConfigurationConstant.ColorMode {
+export function resolveColorMode(mode: ThemeModeKey): ConfigurationConstant.ColorMode {
   if (mode === 'light') {
     return ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
   }
   if (mode === 'dark') {
     return ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
   }
-  // system：跟随系统（资源自动在 base/dark 之间切换）
-  return ConfigurationConstant.ColorMode.COLOR_MODE_AUTO;
+  // system：跟随系统（NOT_SET 表示不覆盖，资源自动切换）
+  return ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET;
 }
 
 export class ThemeManager {
@@ -65,18 +68,18 @@ export class ThemeManager {
   private async _init(): Promise<void> {
     try {
       let mode: ThemeModeKey = await this.loadMode();
-      let isDark = await this.isSystemDark();
-      this.applyMode(mode, isDark);
+      this.applyMode(mode);
       // 将用户选择的模式存到 AppStorage，供 UI 展示当前选项
       AppStorage.setOrCreate<ThemeModeKey>('themeMode', mode);
       this.initialized = true;
     } catch (err) {
       console.warn('[ThemeManager] init error:', JSON.stringify(err));
-      // 初始化失败时按系统主题兜底
+      // 初始化失败时按跟随系统兜底
       try {
-        let ctx = getContext();
-        ctx.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_AUTO);
-      } catch (_e) {}
+        let ctx = getContext() as common.UIAbilityContext;
+        ctx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+      } catch (_e) {
+      }
       this.initialized = true;
     }
   }
@@ -84,7 +87,7 @@ export class ThemeManager {
   /** 读取偏好模式，默认 system */
   private async loadMode(): Promise<ThemeModeKey> {
     try {
-      let prefs = await preferences.getPreferences(getContext(), THEME_PREF_NAME);
+      let prefs = await preferences.getPreferences(getContext() as common.UIAbilityContext, THEME_PREF_NAME);
       let mode = prefs.getSync(THEME_MODE_KEY, 'system') as string;
       if (mode === 'light' || mode === 'dark' || mode === 'system') {
         return mode;
@@ -97,11 +100,10 @@ export class ThemeManager {
   }
 
   /** 读取系统当前是否为深色模式 */
-  public async isSystemDark(): Promise<boolean> {
+  public isSystemDark(): boolean {
     try {
-      let cc = await getContext().getApplicationContext()
-        .getConfiguration();
-      return cc.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      let ctx = getContext() as common.UIAbilityContext;
+      return ctx.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
     } catch (err) {
       console.warn('[ThemeManager] isSystemDark error:', JSON.stringify(err));
       return false;
@@ -111,28 +113,37 @@ export class ThemeManager {
   /**
    * 应用某种模式到应用上下文，并同步 AppStorage。
    * @param mode 用户选择的模式
+   *
+   * 注意：setColorMode 会触发系统 ConfigurationChange，进而导致页面整体重渲染。
+   * 因此这里只在「模式真正发生变化」时才调用，避免在 onConfigurationUpdate
+   * 回调里再次 setColorMode 造成「配置变更 -> 重渲染 -> 配置变更」的死循环。
    */
-  public async applyMode(mode: ThemeModeKey, systemDark?: boolean): Promise<void> {
-    let isDark: boolean;
-    if (systemDark !== undefined) {
-      isDark = systemDark;
-    } else {
-      isDark = await this.isSystemDark();
-    }
+  public applyMode(mode: ThemeModeKey): void {
+    let target: ConfigurationConstant.ColorMode = resolveColorMode(mode);
+    let shouldSet: boolean = true;
     try {
-      let ctx = getContext();
-      ctx.getApplicationContext().setColorMode(resolveColorMode(mode, isDark));
+      let ctx = getContext() as common.UIAbilityContext;
+      let current: ConfigurationConstant.ColorMode | undefined = ctx.config.colorMode;
+      shouldSet = current !== target;
     } catch (err) {
-      console.warn('[ThemeManager] applyMode setColorMode error:', JSON.stringify(err));
+      console.warn('[ThemeManager] applyMode read colorMode error:', JSON.stringify(err));
+    }
+    if (shouldSet) {
+      try {
+        let ctx = getContext() as common.UIAbilityContext;
+        ctx.setColorMode(target);
+      } catch (err) {
+        console.warn('[ThemeManager] applyMode setColorMode error:', JSON.stringify(err));
+      }
     }
     AppStorage.setOrCreate<ThemeModeKey>('themeMode', mode);
   }
 
   /** 切换到指定模式并持久化 */
   public async setMode(mode: ThemeModeKey): Promise<void> {
-    await this.applyMode(mode);
+    this.applyMode(mode);
     try {
-      let prefs = await preferences.getPreferences(getContext(), THEME_PREF_NAME);
+      let prefs = await preferences.getPreferences(getContext() as common.UIAbilityContext, THEME_PREF_NAME);
       await prefs.put(THEME_MODE_KEY, mode);
       await prefs.flush();
     } catch (err) {
@@ -147,17 +158,15 @@ export class ThemeManager {
 
   /** 处理系统配置变化（如系统切换深色/浅色），仅 mode=system 时跟随更新 */
   public async onSystemConfigurationChange(): Promise<void> {
-    // 若用户未设为跟随系统，则保持不变
-    if (!AppStorage.get<ThemeModeKey>('themeMode')) {
+    let currentMode = AppStorage.get<ThemeModeKey>('themeMode');
+    if (currentMode === undefined || currentMode === null) {
       // AppStorage 尚未初始化，读取偏好判断
       let mode = await this.loadMode();
-      if (mode !== 'system') return;
-      this.applyMode(mode);
+      // system 模式无需任何 setColorMode 操作，跟随系统即可
       return;
     }
-    let currentMode = AppStorage.get<ThemeModeKey>('themeMode') || 'system';
-    if (currentMode === 'system') {
-      await this.applyMode('system');
-    }
+    // 只有「跟随系统」会被系统配置变更通知到；此时绝不能再次调用
+    // setColorMode（那正是触发本次配置变更的源头），否则会陷入死循环。
+    // 跟随系统 = 什么都不做，资源会由框架自动在 base/dark 之间切换。
   }
 }
