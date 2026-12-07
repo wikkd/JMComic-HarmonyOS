@@ -1184,6 +1184,16 @@ struct SearchFilterSheet {
     return this.draftOrder === 'mv_t' || this.draftOrder === 'mv_w' || this.draftOrder === 'mv_m';
   }
 
+  /** 翻页/滑动分段切换：滑块 + 文字颜色弹性过渡 */
+  private selectScrollMode(scrollMode: boolean): void {
+    if (this.draftScrollMode === scrollMode) {
+      return;
+    }
+    this.getUIContext().animateTo({ duration: 350, curve: curves.springMotion() }, () => {
+      this.draftScrollMode = scrollMode;
+    });
+  }
+
   build() {
     Column() {
       Row() {
@@ -1281,32 +1291,38 @@ struct SearchFilterSheet {
               .fontSize(14)
               .fontColor($r('app.color.text_secondary'))
             Blank()
-            Row({ space: 2 }) {
-              Text('翻页')
-                .fontSize(12)
-                .fontColor(!this.draftScrollMode
-                  ? $r('app.color.text_on_accent') : $r('app.color.text_secondary'))
-                .textAlign(TextAlign.Center)
-                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+            Stack({ alignContent: Alignment.Start }) {
+              // 滑动指示器（品牌色胶囊，随选中段弹性滑动）
+              Row()
+                .width(48)
+                .height(28)
                 .borderRadius(12)
-                .backgroundColor(!this.draftScrollMode
-                  ? $r('app.color.brand') : Color.Transparent)
-                .onClick(() => {
-                  this.draftScrollMode = false;
-                })
+                .backgroundColor($r('app.color.brand'))
+                .translate({ x: this.draftScrollMode ? 48 : 0 })
 
-              Text('滑动')
-                .fontSize(12)
-                .fontColor(this.draftScrollMode
-                  ? $r('app.color.text_on_accent') : $r('app.color.text_secondary'))
-                .textAlign(TextAlign.Center)
-                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-                .borderRadius(12)
-                .backgroundColor(this.draftScrollMode
-                  ? $r('app.color.brand') : Color.Transparent)
-                .onClick(() => {
-                  this.draftScrollMode = true;
-                })
+              Row() {
+                Text('翻页')
+                  .width(48)
+                  .height(28)
+                  .fontSize(12)
+                  .textAlign(TextAlign.Center)
+                  .fontColor(!this.draftScrollMode
+                    ? $r('app.color.text_on_accent') : $r('app.color.text_secondary'))
+                  .onClick(() => {
+                    this.selectScrollMode(false);
+                  })
+
+                Text('滑动')
+                  .width(48)
+                  .height(28)
+                  .fontSize(12)
+                  .textAlign(TextAlign.Center)
+                  .fontColor(this.draftScrollMode
+                    ? $r('app.color.text_on_accent') : $r('app.color.text_secondary'))
+                  .onClick(() => {
+                    this.selectScrollMode(true);
+                  })
+              }
             }
             .padding(2)
             .borderRadius(14)
@@ -1348,10 +1364,12 @@ struct SearchFilterSheet {
           .backgroundColor($r('app.color.bg_secondary'))
           .fontColor($r('app.color.text_primary'))
           .onClick(() => {
-            this.draftOrder = 'mr';
-            this.draftTime = 'a';
-            this.draftPageSize = this.initialPageSize;
-            this.draftScrollMode = this.initialScrollMode;
+            this.getUIContext().animateTo({ duration: 350, curve: curves.springMotion() }, () => {
+              this.draftOrder = 'mr';
+              this.draftTime = 'a';
+              this.draftPageSize = this.initialPageSize;
+              this.draftScrollMode = this.initialScrollMode;
+            });
           })
 
         Button('确认')
