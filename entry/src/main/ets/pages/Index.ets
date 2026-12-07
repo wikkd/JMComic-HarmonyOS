@@ -2058,9 +2058,12 @@ struct CategoryPage {
 
   async onCategoryChange(category: string): Promise<void> {
     if (this.currentCategory === category) return;
-    this.currentCategory = category;
-    this.currentPage = 1;
-    this.hasMore = true;
+    // 胶囊选中态切换：背景/文字颜色随 spring 曲线过渡，不闪变
+    this.getUIContext().animateTo({ duration: 350, curve: curves.springMotion() }, () => {
+      this.currentCategory = category;
+      this.currentPage = 1;
+      this.hasMore = true;
+    });
     // 不清 albums、不置 isLoading：旧列表留在屏上，新分类落库后整体替换
     this.rebuildPagePrefix();
     await this.loadFirstPage();
@@ -2068,9 +2071,12 @@ struct CategoryPage {
 
   async onOrderChange(order: string): Promise<void> {
     if (this.currentOrder === order) return;
-    this.currentOrder = order;
-    this.currentPage = 1;
-    this.hasMore = true;
+    // 同上：排序胶囊切换也带 spring 颜色过渡
+    this.getUIContext().animateTo({ duration: 350, curve: curves.springMotion() }, () => {
+      this.currentOrder = order;
+      this.currentPage = 1;
+      this.hasMore = true;
+    });
     // 同上：排序切换也走替换式，避免整页闪成加载态
     this.rebuildPagePrefix();
     await this.loadFirstPage();
