@@ -158,6 +158,20 @@ struct SearchPage {
     return `${n}/${nPages}`;
   }
 
+  /** 清空搜索历史：历史块淡出上移、芯片缩小淡出、空态延迟淡入（transition 驱动） */
+  private clearHistoryAnimated(): void {
+    if (this.searchHistory.length === 0) {
+      return;
+    }
+    this.getUIContext().animateTo({ duration: 220, curve: Curve.EaseOut }, () => {
+      if (this.cache) {
+        this.cache.clearSearchHistory();
+        this.searchHistory = [];
+        this.historyEditMode = false;
+      }
+    });
+  }
+
   private isFilterActive(): boolean {
     return this.filterOrder !== 'mr' || this.filterTime !== 'a';
   }
@@ -769,11 +783,7 @@ struct SearchPage {
                           .fontColor([$r('app.color.text_tertiary')])
                           .padding(6)
                           .onClick(() => {
-                            if (this.cache) {
-                              this.cache.clearSearchHistory();
-                              this.searchHistory = [];
-                              this.historyEditMode = false;
-                            }
+                            this.clearHistoryAnimated();
                           })
                       } else {
                         Text('清空')
@@ -781,10 +791,7 @@ struct SearchPage {
                           .fontColor($r('app.color.text_tertiary'))
                           .padding({ left: 8, right: 8, top: 8, bottom: 8 })
                           .onClick(() => {
-                            if (this.cache) {
-                              this.cache.clearSearchHistory();
-                              this.searchHistory = [];
-                            }
+                            this.clearHistoryAnimated();
                           })
                       }
                     }
@@ -848,6 +855,13 @@ struct SearchPage {
                               this.doSearch(true, 1);
                             }
                           })
+                          // 出现不动画（避免编辑模式切换时芯片闪动）；删除时缩小淡出
+                          .transition(TransitionEffect.asymmetric(
+                            TransitionEffect.IDENTITY,
+                            TransitionEffect.OPACITY
+                              .animation({ duration: 180, curve: Curve.EaseOut })
+                              .combine(TransitionEffect.scale({ x: 0.6, y: 0.6 }))
+                          ))
                         }, (item: string) =>
                           `${item}|${this.historyEditMode ? 1 : 0}|${this.historyPageText(item)}`)
                       }
@@ -858,6 +872,10 @@ struct SearchPage {
                   }
                   .width('100%')
                   .alignItems(HorizontalAlign.Start)
+                  // 清空时整块淡出并轻微上移，避免瞬间消失
+                  .transition(TransitionEffect.OPACITY
+                    .animation({ duration: 220, curve: Curve.EaseOut })
+                    .combine(TransitionEffect.translate({ y: -8 })))
                 } else {
                   Column() {
                     SymbolGlyph($r('sys.symbol.magnifyingglass'))
@@ -871,6 +889,9 @@ struct SearchPage {
                   .width('100%')
                   .padding({ top: 80 })
                   .justifyContent(FlexAlign.Center)
+                  // 历史块淡出后再淡入空态，衔接清空动画
+                  .transition(TransitionEffect.OPACITY
+                    .animation({ duration: 220, delay: 120, curve: Curve.EaseOut }))
                 }
               }
               .width('100%')
