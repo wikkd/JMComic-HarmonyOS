@@ -883,98 +883,103 @@ struct SearchPage {
             .scrollBar(BarState.Off)
           } else {
             // ── 搜索结果：翻页全部交给侧栏胶囊 ──
-            Refresh({ refreshing: $$this.isRefreshing }) {
-              // 一页一组（ListItemGroup），组内按行 LazyForEach 懒加载，组头不渲染
-              List({ scroller: this.resultScroller }) {
-                ForEach(this.visibleGroups(), (group: PageGroup) => {
-                  AlbumGroupView({
-                    page: group.page,
-                    source: group.source,
-                    cardWidth: this.cardWidth(),
-                    onAlbumClick: this.handleAlbumClick
-                  })
-                }, (group: PageGroup) =>
-                  // key 带上首条 id：数据换了就重建，避免同页码复用旧组
-                  `${group.page}_${group.albums.length > 0 ? group.albums[0].id : 0}`)
-              }
-              .width('100%')
-              .height('100%')
-              .scrollBar(BarState.Off)
-              .cachedCount(3)
-              // 用内容偏移而不是 padding：滚动时内容能进入顶栏与底部导航条背后
-              .contentStartOffset(this.topSafeHeight + 56)
-              .contentEndOffset(this.bottomSafeHeight + 16)
-              .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
-              // ListItemGroup 整体占一个索引：start 为可见组，end 为最后可见组
-              .onScrollIndex((start: number, end: number) => {
-                if (!this.scrollMode) {
-                  return;
+            // Refresh 从搜索栏下沿开始布局：下拉指示器才会露在顶栏下方，而不是藏在毛玻璃顶栏背后
+            Column() {
+              Refresh({ refreshing: $$this.isRefreshing }) {
+                // 一页一组（ListItemGroup），组内按行 LazyForEach 懒加载，组头不渲染
+                List({ scroller: this.resultScroller }) {
+                  ForEach(this.visibleGroups(), (group: PageGroup) => {
+                    AlbumGroupView({
+                      page: group.page,
+                      source: group.source,
+                      cardWidth: this.cardWidth(),
+                      onAlbumClick: this.handleAlbumClick
+                    })
+                  }, (group: PageGroup) =>
+                    // key 带上首条 id：数据换了就重建，避免同页码复用旧组
+                    `${group.page}_${group.albums.length > 0 ? group.albums[0].id : 0}`)
                 }
-                let groups = this.visibleGroups();
-                if (start >= 0 && start < groups.length) {
-                  let page = groups[start].page;
-                  if (page !== this.currentPage) {
-                    this.currentPage = page;
+                .width('100%')
+                .height('100%')
+                .scrollBar(BarState.Off)
+                .cachedCount(3)
+                // 底部预留手势条高度，内容可滚进底部导航条背后
+                .contentEndOffset(this.bottomSafeHeight + 16)
+                .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
+                // ListItemGroup 整体占一个索引：start 为可见组，end 为最后可见组
+                .onScrollIndex((start: number, end: number) => {
+                  if (!this.scrollMode) {
+                    return;
                   }
-                }
-                // 提前预加载：正序只剩最后几组时补下一页；倒序列表顶端才是旧内容方向
-                if (this.sortDescending) {
-                  if (start <= PRELOAD_GROUPS - 1) {
+                  let groups = this.visibleGroups();
+                  if (start >= 0 && start < groups.length) {
+                    let page = groups[start].page;
+                    if (page !== this.currentPage) {
+                      this.currentPage = page;
+                    }
+                  }
+                  // 提前预加载：正序只剩最后几组时补下一页；倒序列表顶端才是旧内容方向
+                  if (this.sortDescending) {
+                    if (start <= PRELOAD_GROUPS - 1) {
+                      this.loadNextPage();
+                    }
+                  } else if (end >= groups.length - PRELOAD_GROUPS) {
                     this.loadNextPage();
                   }
-                } else if (end >= groups.length - PRELOAD_GROUPS) {
-                  this.loadNextPage();
-                }
-              })
-              .onReachStart(() => {
-                if (!this.scrollMode) {
-                  return;
-                }
-                if (this.sortDescending) {
-                  // 倒序：触顶是更旧方向，补页号更大的一页
-                  this.loadNextPage();
-                  return;
-                }
-                // 触顶加载列表最前页的上一页
-                let prev = this.loadedMinPage - 1;
-                if (!this.isLoadingEdge && !this.isSearching && prev >= 1) {
-                  this.isLoadingEdge = true;
-                  this.loadPage(prev, false)
-                    .finally(() => {
-                      this.isLoadingEdge = false;
-                    });
-                }
-              })
-              .onReachEnd(() => {
-                if (!this.scrollMode) {
-                  return;
-                }
-                if (this.sortDescending) {
-                  // 倒序：触底是更新方向，补页号更小的一页
-                  let newer = this.loadedMinPage - 1;
-                  if (!this.isLoadingEdge && !this.isSearching && newer >= 1) {
+                })
+                .onReachStart(() => {
+                  if (!this.scrollMode) {
+                    return;
+                  }
+                  if (this.sortDescending) {
+                    // 倒序：触顶是更旧方向，补页号更大的一页
+                    this.loadNextPage();
+                    return;
+                  }
+                  // 触顶加载列表最前页的上一页
+                  let prev = this.loadedMinPage - 1;
+                  if (!this.isLoadingEdge && !this.isSearching && prev >= 1) {
                     this.isLoadingEdge = true;
-                    this.loadPage(newer, false)
+                    this.loadPage(prev, false)
                       .finally(() => {
                         this.isLoadingEdge = false;
                       });
                   }
+                })
+                .onReachEnd(() => {
+                  if (!this.scrollMode) {
+                    return;
+                  }
+                  if (this.sortDescending) {
+                    // 倒序：触底是更新方向，补页号更小的一页
+                    let newer = this.loadedMinPage - 1;
+                    if (!this.isLoadingEdge && !this.isSearching && newer >= 1) {
+                      this.isLoadingEdge = true;
+                      this.loadPage(newer, false)
+                        .finally(() => {
+                          this.isLoadingEdge = false;
+                        });
+                    }
+                    return;
+                  }
+                  // 兜底：预加载没跟上时仍能在真正触底后补一页
+                  this.loadNextPage();
+                })
+              }
+              .onRefreshing(() => {
+                // 滑动模式用触顶/触底加载相邻页；下拉刷新会替换列表，与连续列表冲突
+                if (this.scrollMode) {
+                  this.isRefreshing = false;
                   return;
                 }
-                // 兜底：预加载没跟上时仍能在真正触底后补一页
-                this.loadNextPage();
+                this.pullRefresh();
               })
+              .width('100%')
+              .height('100%')
             }
-            .onRefreshing(() => {
-              // 滑动模式用触顶/触底加载相邻页；下拉刷新会替换列表，与连续列表冲突
-              if (this.scrollMode) {
-                this.isRefreshing = false;
-                return;
-              }
-              this.pullRefresh();
-            })
             .width('100%')
             .height('100%')
+            .padding({ top: this.topSafeHeight + 56 })
           }
         }
         .width('100%')

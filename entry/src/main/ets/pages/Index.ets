@@ -252,6 +252,8 @@ struct HomePage {
   }
 
   build() {
+    // Refresh 从顶栏下沿开始布局：下拉指示器才会露在毛玻璃顶栏下方，而不是藏在顶栏背后
+    Column() {
     Refresh({ refreshing: $$this.isRefreshing }) {
       Scroll() {
         Column() {
@@ -365,7 +367,7 @@ struct HomePage {
           }
         }
         .width('100%')
-        .padding({ top: this.topSafeHeight + 64, bottom: this.bottomSafeHeight + 100 })
+        .padding({ bottom: this.bottomSafeHeight + 100 })
       }
       .width('100%')
       .height('100%')
@@ -379,6 +381,10 @@ struct HomePage {
     })
     .width('100%')
     .height('100%')
+    }
+    .width('100%')
+    .height('100%')
+    .padding({ top: this.topSafeHeight + 64 })
   }
 
 }
@@ -1257,6 +1263,8 @@ struct ProfilePage {
   }
 
   build() {
+    // Refresh 从顶栏下沿开始布局：下拉指示器才会露在毛玻璃顶栏下方，而不是藏在顶栏背后
+    Column() {
     Refresh({ refreshing: $$this.isRefreshing }) {
     Scroll(this.outerScroller) {
       Column() {
@@ -1717,7 +1725,7 @@ struct ProfilePage {
         }
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: this.topSafeHeight + 64 })
+      .padding({ left: 16, right: 16 })
     }
     .width('100%')
     .height('100%')
@@ -1731,6 +1739,10 @@ struct ProfilePage {
     })
     .width('100%')
     .height('100%')
+    }
+    .width('100%')
+    .height('100%')
+    .padding({ top: this.topSafeHeight + 64 })
   }
 
   /** 下载管理入口卡片：与设置入口同款式，置于设置上方（下载功能无需登录） */
@@ -2169,6 +2181,8 @@ struct CategoryPage {
           .height('100%')
           .justifyContent(FlexAlign.Center)
         } else {
+          // Refresh 从浮层（顶栏+排序/分类行）底边开始布局：下拉指示器露在浮层下方而不是其背后
+          Column() {
           Refresh({ refreshing: $$this.isRefreshing }) {
           List() {
             LazyForEach(this.rowSource, (row: AlbumViewModel[]) => {
@@ -2231,8 +2245,6 @@ struct CategoryPage {
           .width('100%')
           .height('100%')
           .scrollBar(BarState.Off)
-          // 浮层底边在 topSafeHeight + 60 + 约 86（排序行 + 分类行），这里保持与首行的原间距
-          .padding({ top: this.topSafeHeight + 184 })
           .onReachEnd(() => this.loadMore())
           }
           .onRefreshing(() => {
@@ -2240,6 +2252,11 @@ struct CategoryPage {
           })
           .width('100%')
           .height('100%')
+          }
+          // 浮层底边 = topSafeHeight + 60（顶栏）+ 约 86（排序行 + 分类行）
+          .width('100%')
+          .height('100%')
+          .padding({ top: this.topSafeHeight + 184 })
         }
       }
       .width('100%')
