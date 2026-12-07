@@ -109,6 +109,14 @@
       "value": "#D9FFFFFF"
     },
     {
+      "name": "overlay_bg_thin",
+      "value": "#99FFFFFF"
+    },
+    {
+      "name": "header_bg_thin",
+      "value": "#B3F5F5F5"
+    },
+    {
       "name": "scrim",
       "value": "#10000000"
     },

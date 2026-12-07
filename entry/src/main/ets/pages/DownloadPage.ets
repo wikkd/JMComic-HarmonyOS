@@ -516,7 +516,8 @@ struct DownloadPage {
           }
           .width('100%')
           .padding({ left: 8, right: 8, top: 6, bottom: this.bottomSafeHeight + 6 })
-          .backgroundColor($r('app.color.bg_card'))
+          .backgroundColor($r('app.color.header_bg_thin'))
+          .backdropBlur(20)
         }
       }
       .width('100%')

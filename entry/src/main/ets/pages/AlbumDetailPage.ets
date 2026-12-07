@@ -783,10 +783,10 @@ struct AlbumDetailPage {
         .height(this.capsuleCollapsedSize)
         .borderRadius(this.capsuleCollapsedSize / 2)
         .backgroundBlurStyle(BlurStyle.Thin)
-        .backgroundColor($r('app.color.overlay_bg'))
+        .backgroundColor($r('app.color.overlay_bg_thin'))
         .linearGradient({
           angle: 180,
-          colors: [['#1FFFFFFF', 0], ['#00FFFFFF', 0.4]]
+          colors: [['#14FFFFFF', 0], ['#00FFFFFF', 0.4]]
         })
         .border(HAIRLINE_BORDER)
         .responseRegion({ x: -6, y: -6, width: 44, height: 44 })
@@ -839,12 +839,12 @@ struct AlbumDetailPage {
         .width(this.capsuleExpandedW)
         .borderRadius(30)
         .backgroundBlurStyle(BlurStyle.Thin)
-        .backgroundColor($r('app.color.overlay_bg'))
-        // 「光在胶囊内」：顶缘 12% 白光泽渐隐，深色下提供内部层次、浅色下近隐形；
+        .backgroundColor($r('app.color.overlay_bg_thin'))
+        // 「光在胶囊内」：顶缘 8% 白光泽渐隐，深色下提供内部层次、浅色下近隐形；
         // 与发丝描边同为静态属性，换边移动时不会重建闪烁（参考项目真机结论）
         .linearGradient({
           angle: 180,
-          colors: [['#1FFFFFFF', 0], ['#00FFFFFF', 0.4]]
+          colors: [['#14FFFFFF', 0], ['#00FFFFFF', 0.4]]
         })
         .border(HAIRLINE_BORDER)
         // 吸收胶囊缝隙（分隔线/内边距）点击，防止穿透到下层误触

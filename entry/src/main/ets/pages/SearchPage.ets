@@ -986,7 +986,7 @@ struct SearchPage {
         .position({ x: 0, y: 0 })
         .width('100%')
         .padding({ left: 12, right: 16, top: this.topSafeHeight + 4, bottom: 4 })
-        .backgroundColor($r('app.color.header_bg'))
+        .backgroundColor($r('app.color.header_bg_thin'))
         .backdropBlur(20)
         .zIndex(10)
 
@@ -1028,6 +1028,7 @@ struct SearchPage {
               // index 1 = 排序，纯展示，不响应点击
             },
             defaultDock: 1,
+            capsuleColor: $r('app.color.overlay_bg_thin'),
             storageKey: 'searchSideBar'
           })
         }

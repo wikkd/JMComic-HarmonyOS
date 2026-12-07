@@ -1032,7 +1032,7 @@ struct ImageViewerPage {
     }
     .width('100%')
     .padding({ left: 12, right: 12, top: this.topSafeHeight + 8, bottom: 8 })
-    .backgroundColor('#99000000')
+    .backgroundColor('#66000000')
     .borderRadius({ bottomLeft: 20, bottomRight: 20 })
     .backgroundBlurStyle(BlurStyle.Thin)
     .transition(TransitionEffect.OPACITY
@@ -1125,7 +1125,7 @@ struct ImageViewerPage {
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 12, bottom: this.bottomSafeHeight + 14 })
-    .backgroundColor('#99000000')
+    .backgroundColor('#66000000')
     .borderRadius({ topLeft: 20, topRight: 20 })
     .backgroundBlurStyle(BlurStyle.Thin)
     .transition(TransitionEffect.OPACITY
@@ -1173,14 +1173,14 @@ struct ImageViewerPage {
     .width(60)
     .borderRadius(30)
     .backgroundBlurStyle(BlurStyle.Thin)
-    .backgroundColor('#59000000')
+    .backgroundColor('#33000000')
     // 吸收胶囊缝隙点击：不吸收会穿透到工具栏 Blank，误触收起
     .onClick(() => {
     })
     // 「光在胶囊内」：顶缘白光泽渐隐 + 发丝描边，静态属性换边移动不重建闪烁
     .linearGradient({
       angle: 180,
-      colors: [['#1FFFFFFF', 0], ['#00FFFFFF', 0.4]]
+      colors: [['#14FFFFFF', 0], ['#00FFFFFF', 0.4]]
     })
     .border({
       width: 0.5,
