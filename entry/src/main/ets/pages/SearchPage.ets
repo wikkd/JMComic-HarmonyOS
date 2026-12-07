@@ -3,7 +3,7 @@ import { ApiService } from '../network/ApiService';
 import { AlbumViewModel } from '../models/Album';
 import { AlbumDao } from '../storage/AlbumDao';
 import { CacheManager } from '../common/CacheManager';
-import { DataRepository, DataPolicy } from '../repository/DataRepository';
+import { DataRepository, DataPolicy, DataChangeCallback } from '../repository/DataRepository';
 import { FeedSnapshot } from '../repository/FeedSnapshot';
 import { SearchFeedProvider } from '../repository/SearchFeedProvider';
 import { ORDER_NAME_MAP, TIME_NAME_MAP, PAGE_SIZE_SEARCH } from '../common/Constants';
@@ -75,8 +75,8 @@ struct SearchPage {
   private isLoadingEdge: boolean = false;
   /** 上一展示页已经用到的 sp；不在这个集合里的 sp 才下载，避免重复请求 */
   private shownSps: Set<number> = new Set<number>();
-  /** 已订阅刷新回调的 feedKey，避免重复订阅 */
-  private subscribedKeys: Set<string> = new Set<string>();
+  /** 已订阅刷新回调的 feedKey → 回调引用，页面销毁时逐个反订阅 */
+  private subscribedCallbacks: Map<string, DataChangeCallback> = new Map<string, DataChangeCallback>();
 
   private resultScroller: Scroller = new Scroller();
   private pageJumpDialog: CustomDialogController | null = null;
@@ -113,6 +113,14 @@ struct SearchPage {
       this.shownSps.clear();
       await this.loadPage(this.currentPage);
     }
+  }
+
+  aboutToDisappear(): void {
+    // 反订阅全部刷新回调：repo 是单例，页面销毁后回调仍持有本页实例会造成泄漏
+    this.subscribedCallbacks.forEach((cb: DataChangeCallback, key: string) => {
+      this.repo.unsubscribe('searchFeed', key, cb);
+    });
+    this.subscribedCallbacks.clear();
   }
 
   /** 从缓存里把每个历史关键词的绝对索引与 total 读出来 */
@@ -283,13 +291,14 @@ struct SearchPage {
     let snapshot = await this.repo.get<FeedSnapshot>('searchFeed', key, policy);
     if (snapshot !== null) {
       // 同一个 key 只订阅一次，避免刷新回调被重复触发
-      if (!this.subscribedKeys.has(key)) {
-        this.subscribedKeys.add(key);
-        this.repo.subscribe('searchFeed', key, () => {
+      if (!this.subscribedCallbacks.has(key)) {
+        let cb: DataChangeCallback = (): void => {
           if (this.hasSearched) {
             this.reloadFromLocal();
           }
-        });
+        };
+        this.subscribedCallbacks.set(key, cb);
+        this.repo.subscribe('searchFeed', key, cb);
       }
       if (serverPage === 1 && snapshot.albums.length > 0
         && snapshot.total > snapshot.albums.length) {

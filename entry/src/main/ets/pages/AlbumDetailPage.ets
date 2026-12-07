@@ -16,6 +16,7 @@ import { navPush, navPop, navReplace } from '../common/NavHelper';
 import { AlbumDetailParams, ImageViewerParams, SearchPageParams, CommentPageParams } from '../common/RouteParams';
 import { HAIRLINE_BORDER } from '../common/UiEffects';
 import { FavoriteFolderDialog, loadLatestFavoriteFolders, normalizeFavoriteFolders } from '../common/FavoriteFolderDialog';
+import { PAGE_SIZE_FAVORITE } from '../common/Constants';
 import { DataRepository, DataPolicy } from '../repository/DataRepository';
 import { AlbumDetailSnapshot } from '../repository/AlbumDetailProvider';
 
@@ -216,30 +217,56 @@ struct AlbumDetailPage {
 
   /**
    * 二次校验收藏状态：跳过详情API不可靠的 is_favorite 字段，
-   * 直接查询收藏列表确认当前漫画是否已收藏
+   * 逐页扫描收藏列表确认当前漫画是否已收藏。
+   * 只查第一页会在收藏超过一页时把已收藏误判为未收藏并写回脏值，这里扫完为止。
    */
   async verifyFavorited(): Promise<void> {
     if (this.favCheckedId === this.albumId) return;
     this.favCheckedId = this.albumId;
     try {
-      // 查第一页全部收藏，判断当前album是否在列表中
-      let resp = await this.apiService.getFavorites(1, '0');
-      if (resp.code === 200 && resp.data) {
-        let username = this.apiService.getUserSession().username;
-        if (username && resp.data.folder_list) {
-          let cache = await CacheManager.getInstance();
-          cache.saveFavoriteFolders(username, normalizeFavoriteFolders(resp.data.folder_list));
+      const MAX_VERIFY_PAGES = 50;
+      let page = 1;
+      let reachedEnd = false;
+      while (!reachedEnd && page <= MAX_VERIFY_PAGES) {
+        let resp = await this.apiService.getFavorites(page, '0');
+        if (resp.code !== 200 || !resp.data) {
+          return;
         }
-        if (resp.data.list) {
-          let found = resp.data.list.some((item: FavoriteAlbumItem) => {
-            return String(item.id) === String(this.albumId);
-          });
-          if (found !== this.isFavorited) {
-            this.isFavorited = found;
-            // 校验结果写回库，避免下次读库时被旧值覆盖
-            await AlbumDao.setFavorite(this.albumId, found);
+        if (page === 1) {
+          let username = this.apiService.getUserSession().username;
+          if (username && resp.data.folder_list) {
+            let cache = await CacheManager.getInstance();
+            cache.saveFavoriteFolders(username, normalizeFavoriteFolders(resp.data.folder_list));
           }
         }
+        if (!resp.data.list || resp.data.list.length === 0) {
+          break;
+        }
+        let found = resp.data.list.some((item: FavoriteAlbumItem) => {
+          return String(item.id) === String(this.albumId);
+        });
+        if (found) {
+          if (!this.isFavorited) {
+            this.isFavorited = true;
+            // 校验结果写回库，避免下次读库时被旧值覆盖
+            await AlbumDao.setFavorite(this.albumId, true);
+          }
+          return;
+        }
+        // 末页判定：total 明确时按总数，否则以「本页不满一页」兜底
+        let total = resp.data.total;
+        if (total > 0 && page * PAGE_SIZE_FAVORITE >= total) {
+          reachedEnd = true;
+        } else if (resp.data.list.length < PAGE_SIZE_FAVORITE) {
+          reachedEnd = true;
+        } else {
+          page++;
+        }
+      }
+      // 扫完全部页都没找到 → 确认未收藏，写回库
+      if (this.isFavorited) {
+        this.isFavorited = false;
+        await AlbumDao.setFavorite(this.albumId, false);
       }
     } catch (err) {
       console.error('[AlbumDetailPage] verifyFavorited error:', JSON.stringify(err));

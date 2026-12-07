@@ -44,18 +44,26 @@ struct DownloadPage {
   private downloadService: DownloadService | null = null;
   private cache: CacheManager | null = null;
   private apiService: ApiService = ApiService.getInstance();
+  /** 组件已销毁：异步在途回调静默丢弃，防悬挂刷新 */
+  private disposed: boolean = false;
+  /** 注册给 DownloadService 的稳定回调引用（移除监听须传同一引用） */
+  private boundTaskListener: () => void = (): void => {
+    if (this.disposed) return;
+    this.refreshGroups();
+  };
 
   async aboutToAppear(): Promise<void> {
     this.downloadService = await DownloadService.getInstance();
     this.cache = await CacheManager.getInstance();
     // 注册回调，任务状态变化时刷新 UI
-    this.downloadService.onTaskUpdated = () => this.refreshGroups();
+    this.downloadService.addTaskUpdatedListener(this.boundTaskListener);
     this.refreshGroups();
   }
 
   aboutToDisappear(): void {
+    this.disposed = true;
     if (this.downloadService) {
-      this.downloadService.onTaskUpdated = null;
+      this.downloadService.removeTaskUpdatedListener(this.boundTaskListener);
     }
   }
 
