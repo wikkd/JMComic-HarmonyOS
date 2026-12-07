@@ -1,4 +1,4 @@
-import { display } from '@kit.ArkUI';
+import { display, curves } from '@kit.ArkUI';
 import { ApiService } from '../network/ApiService';
 import { AlbumViewModel } from '../models/Album';
 import { AlbumDao } from '../storage/AlbumDao';
@@ -52,6 +52,8 @@ struct SearchPage {
   @State resultLoaded: boolean = false;
   @State filterOrder: string = 'mr';
   @State filterTime: string = 'a';
+  /** 搜索结果排序方向：false 正序（API 原始顺序），true 倒序（本地反转显示） */
+  @State sortDescending: boolean = false;
   @State showFilterSheet: boolean = false;
   /** 下拉刷新指示器：只有搜索态下才会亮起 */
   @State isRefreshing: boolean = false;
@@ -207,7 +209,7 @@ struct SearchPage {
     }
     // 数据源跟随数据：同一页复用已有数据源，只换内容；新页才建新的
     let source = idx >= 0 ? groups[idx].source : new AlbumRowDataSource();
-    source.setAlbums(albums, this.columnCount());
+    this.applySourceOrder(source, albums);
     if (idx >= 0) {
       groups[idx] = { page: page, albums: albums, source: source } as PageGroup;
     } else {
@@ -236,12 +238,43 @@ struct SearchPage {
     this.loadedMaxPage = 0;
   }
 
-  /** 当前要渲染的组：翻页只显示当前页，滑动按页号顺序显示全部 */
+  /** 当前要渲染的组：翻页只显示当前页，滑动按页号顺序显示全部组；倒序时整组反转 */
   private visibleGroups(): PageGroup[] {
+    let groups: PageGroup[];
     if (this.scrollMode) {
-      return this.pageGroups;
+      groups = this.pageGroups;
+    } else {
+      groups = this.pageGroups.filter((g: PageGroup) => g.page === this.currentPage);
     }
-    return this.pageGroups.filter((g: PageGroup) => g.page === this.currentPage);
+    if (this.sortDescending) {
+      return groups.slice().reverse();
+    }
+    return groups;
+  }
+
+  /**
+   * 把一组卡片按当前排序方向写回行数据源。
+   * 倒序只反转行数据源内容，组内原始 albums 保持 API 顺序，切回正序无需二次换算。
+   */
+  private applySourceOrder(source: AlbumRowDataSource, albums: AlbumViewModel[]): void {
+    if (this.sortDescending) {
+      source.setAlbums(albums.slice().reverse(), this.columnCount());
+    } else {
+      source.setAlbums(albums, this.columnCount());
+    }
+  }
+
+  /** 正序/倒序切换：图标上下翻转 + 列表组重排走同一弹簧动画 */
+  private toggleSortOrder(): void {
+    this.getUIContext().animateTo({ duration: 350, curve: curves.springMotion() }, () => {
+      this.sortDescending = !this.sortDescending;
+      let groups = this.pageGroups.slice();
+      for (let group of groups) {
+        this.applySourceOrder(group.source, group.albums);
+      }
+      this.pageGroups = groups;
+    });
+    this.showToast(`已切换为${this.sortDescending ? '倒序' : '正序'}`);
   }
 
   /** 每行放几列：手机两列，平板四列 */
@@ -884,13 +917,22 @@ struct SearchPage {
                     this.currentPage = page;
                   }
                 }
-                // 提前预加载：只剩最后几组时补下一页，避免滑到底才加载打断回弹
-                if (end >= groups.length - PRELOAD_GROUPS) {
+                // 提前预加载：正序只剩最后几组时补下一页；倒序列表顶端才是旧内容方向
+                if (this.sortDescending) {
+                  if (start <= PRELOAD_GROUPS - 1) {
+                    this.loadNextPage();
+                  }
+                } else if (end >= groups.length - PRELOAD_GROUPS) {
                   this.loadNextPage();
                 }
               })
               .onReachStart(() => {
                 if (!this.scrollMode) {
+                  return;
+                }
+                if (this.sortDescending) {
+                  // 倒序：触顶是更旧方向，补页号更大的一页
+                  this.loadNextPage();
                   return;
                 }
                 // 触顶加载列表最前页的上一页
@@ -905,6 +947,18 @@ struct SearchPage {
               })
               .onReachEnd(() => {
                 if (!this.scrollMode) {
+                  return;
+                }
+                if (this.sortDescending) {
+                  // 倒序：触底是更新方向，补页号更小的一页
+                  let newer = this.loadedMinPage - 1;
+                  if (!this.isLoadingEdge && !this.isSearching && newer >= 1) {
+                    this.isLoadingEdge = true;
+                    this.loadPage(newer, false)
+                      .finally(() => {
+                        this.isLoadingEdge = false;
+                      });
+                  }
                   return;
                 }
                 // 兜底：预加载没跟上时仍能在真正触底后补一页
@@ -959,16 +1013,20 @@ struct SearchPage {
             .margin({ left: 12, right: 12 })
 
           if (this.hasSearched) {
-            if (this.isFilterActive()) {
-              Badge({
-                value: '',
-                position: BadgePosition.RightTop,
-                style: { badgeSize: 8, badgeColor: $r('app.color.brand') }
-              }) {
+            Row({ space: 8 }) {
+              this.SortOrderButton()
+
+              if (this.isFilterActive()) {
+                Badge({
+                  value: '',
+                  position: BadgePosition.RightTop,
+                  style: { badgeSize: 8, badgeColor: $r('app.color.brand') }
+                }) {
+                  this.FilterIconButton()
+                }
+              } else {
                 this.FilterIconButton()
               }
-            } else {
-              this.FilterIconButton()
             }
           } else {
             Stack() {
@@ -1068,6 +1126,24 @@ struct SearchPage {
     .onClick(() => {
       this.showFilterSheet = true;
     })
+  }
+
+  /** 正序/倒序切换钮：单个箭头图标沿水平轴翻转（正/倒序图标互为镜像，翻转后像素级吻合） */
+  @Builder
+  SortOrderButton() {
+    Stack() {
+      Image($r('app.media.ic_sort_ascending'))
+        .width(20)
+        .height(20)
+        .fillColor($r('app.color.text_primary'))
+        .scale({ y: this.sortDescending ? -1 : 1 })
+    }
+    .width(40)
+    .height(40)
+    .borderRadius(20)
+    .backgroundColor($r('app.color.overlay_bg'))
+    .border(HAIRLINE_BORDER)
+    .onClick(() => this.toggleSortOrder())
   }
 
 }
