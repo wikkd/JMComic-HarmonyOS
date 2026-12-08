@@ -2259,10 +2259,12 @@ struct CategoryPage {
           .width('100%')
           .height('100%')
           }
-          // 浮层底边 = topSafeHeight + 60（顶栏）+ 约 86（排序行 + 分类行）
+          // 浮层底边 = topSafeHeight + 60（顶栏）+ 100（浮层固定高：4 内边距 + 48 排序行 + 48 分类行）。
+          // 内容顶部与浮层底边对齐，首行与胶囊间的间距只由 margin top 10 提供，
+          // 原先写死 +184 会多出约 24vp 空隙（叠加胶囊行内留白后视觉上接近 40vp）
           .width('100%')
           .height('100%')
-          .padding({ top: this.topSafeHeight + 184 })
+          .padding({ top: this.topSafeHeight + 160 })
         }
       }
       .width('100%')
@@ -2286,6 +2288,7 @@ struct CategoryPage {
           })
         }
         .width('100%')
+        .height(48)
         .padding({ left: 16, right: 16, top: 8, bottom: 8 })
 
         // ── 分类标签 (横向滚动) ──
@@ -2316,7 +2319,7 @@ struct CategoryPage {
         .width('100%')
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
-        .height(52)
+        .height(48)
       }
       // 顶边贴齐全局顶部栏底边：顶部栏 = topSafeHeight + 16(上内边距) + 40(按钮) + 4(下内边距) = +60，
       // 原先写 +48 会向上钻进顶部栏 12vp
