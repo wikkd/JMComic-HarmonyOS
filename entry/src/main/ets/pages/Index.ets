@@ -2568,32 +2568,9 @@ struct ForumPage {
   }
 
   build() {
-    Column() {
-      // ── 模式筛选栏 ──
-      Row() {
-        ForEach(this.modes, (item: ForumModeItem) => {
-          Text(item.label)
-            .fontSize(13)
-            .fontColor(this.currentMode === item.key ? $r('app.color.brand') : $r('app.color.text_secondary'))
-            .fontWeight(this.currentMode === item.key ? FontWeight.Bold : FontWeight.Normal)
-            .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-            .backgroundColor(this.currentMode === item.key ? $r('app.color.brand_bg') : $r('app.color.bg_page'))
-            .borderRadius(14)
-            .margin({ right: 8 })
-            .onClick(() => this.onModeChange(item.key))
-        })
-
-        Blank()
-
-        Text(`${this.totalComments} 条`)
-          .fontSize(12)
-          .fontColor($r('app.color.text_tertiary'))
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-      .backgroundColor($r('app.color.bg_card'))
-
-      // ── 评论列表 ──
+    Stack() {
+      // ── 评论内容（全屏区域，滚动时评论从毛玻璃筛选栏背后穿过） ──
+      Column() {
       if (this.isLoading) {
         Column() {
           LoadingProgress()
@@ -2639,6 +2616,9 @@ struct ForumPage {
         Refresh({ refreshing: $$this.isRefreshing }) {
         Scroll() {
           Column() {
+            // 让位毛玻璃筛选栏：初始内容从栏下方开始，滚动时评论从栏背后穿过
+            Column().height(48)
+
             ForEach(this.comments, (comment: CommentInfo, index: number) => {
               CommentItemComponent({
                 comment: comment,
@@ -2712,10 +2692,40 @@ struct ForumPage {
         .layoutWeight(1)
         .width('100%')
       }
+      }
+      .width('100%')
+      .height('100%')
+      .padding({ top: this.topSafeHeight + 64 })
+
+      // ── 浮层：模式筛选栏（透明毛玻璃，评论滚动穿透） ──
+      Row() {
+        ForEach(this.modes, (item: ForumModeItem) => {
+          Text(item.label)
+            .fontSize(13)
+            .fontColor(this.currentMode === item.key ? $r('app.color.brand') : $r('app.color.text_secondary'))
+            .fontWeight(this.currentMode === item.key ? FontWeight.Bold : FontWeight.Normal)
+            .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+            .backgroundColor(this.currentMode === item.key ? $r('app.color.brand_bg') : $r('app.color.bg_card'))
+            .borderRadius(14)
+            .margin({ right: 8 })
+            .onClick(() => this.onModeChange(item.key))
+        })
+
+        Blank()
+
+        Text(`${this.totalComments} 条`)
+          .fontSize(12)
+          .fontColor($r('app.color.text_tertiary'))
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+      .position({ x: 0, y: this.topSafeHeight + 64 })
+      .backgroundColor($r('app.color.overlay_bg'))
+      .backdropBlur(20)
+      .zIndex(10)
     }
     .width('100%')
     .height('100%')
-    .padding({ top: this.topSafeHeight + 64 })
     .backgroundColor($r('app.color.bg_page'))
   }
 
