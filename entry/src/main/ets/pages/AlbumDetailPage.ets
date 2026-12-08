@@ -1204,46 +1204,55 @@ struct AlbumDetailPage {
             .width('100%')
             .padding({ left: 16, right: 16, top: 12, bottom: 8 })
             .backgroundColor($r('app.color.bg_card_alt'))
-            .onClick(() => { this.isChapterExpanded = !this.isChapterExpanded; })
+            .onClick(() => {
+              this.getUIContext().animateTo({ duration: 350, curve: curves.springMotion() }, () => {
+                this.isChapterExpanded = !this.isChapterExpanded;
+              });
+            })
 
             // ── 章节列表 ──
             if (this.isChapterExpanded) {
-              ForEach(this.chapters, (photo: PhotoViewModel, index: number) => {
-                Row() {
-                  Text(`${index + 1}`)
-                    .fontSize(14)
-                    .fontColor($r('app.color.text_tertiary'))
-                    .width(30)
-                    .textAlign(TextAlign.Center)
+              Column() {
+                ForEach(this.chapters, (photo: PhotoViewModel, index: number) => {
+                  Row() {
+                    Text(`${index + 1}`)
+                      .fontSize(14)
+                      .fontColor($r('app.color.text_tertiary'))
+                      .width(30)
+                      .textAlign(TextAlign.Center)
 
-                  Text(photo.name)
-                    .fontSize(15)
-                    .fontColor($r('app.color.text_primary'))
-                    .layoutWeight(1)
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .margin({ left: 8 })
+                    Text(photo.name)
+                      .fontSize(15)
+                      .fontColor($r('app.color.text_primary'))
+                      .layoutWeight(1)
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .margin({ left: 8 })
 
-                  if (photo.isRead) {
-                    Text('看过')
-                      .fontSize(11)
-                      .fontColor($r('app.color.brand'))
-                      .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-                      .backgroundColor($r('app.color.brand_bg'))
-                      .borderRadius(4)
-                      .margin({ right: 6 })
+                    if (photo.isRead) {
+                      Text('看过')
+                        .fontSize(11)
+                        .fontColor($r('app.color.brand'))
+                        .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+                        .backgroundColor($r('app.color.brand_bg'))
+                        .borderRadius(4)
+                        .margin({ right: 6 })
+                    }
+
+                    SymbolGlyph($r('sys.symbol.chevron_right'))
+                      .fontSize(16)
+                      .fontColor([$r('app.color.text_disabled')])
                   }
-
-                  SymbolGlyph($r('sys.symbol.chevron_right'))
-                    .fontSize(16)
-                    .fontColor([$r('app.color.text_disabled')])
-                }
-                .width('100%')
-                .height(52)
-                .padding({ left: 16, right: 16 })
-                .backgroundColor(photo.isRead ? $r('app.color.brand_bg') : $r('app.color.bg_card'))
-                .onClick(() => this.onChapterClick(photo))
-              }, (item: PhotoViewModel) => `${item.id}_${item.isRead}`)
+                  .width('100%')
+                  .height(52)
+                  .padding({ left: 16, right: 16 })
+                  .backgroundColor(photo.isRead ? $r('app.color.brand_bg') : $r('app.color.bg_card'))
+                  .onClick(() => this.onChapterClick(photo))
+                }, (item: PhotoViewModel) => `${item.id}_${item.isRead}`)
+              }
+              .width('100%')
+              .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 }))
+                .animation({ duration: 250, curve: Curve.EaseOut }))
             }
 
             // 相关作品

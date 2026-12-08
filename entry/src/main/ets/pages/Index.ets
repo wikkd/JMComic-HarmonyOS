@@ -2523,10 +2523,13 @@ struct ForumPage {
 
   async onModeChange(mode: string): Promise<void> {
     if (this.currentMode === mode) return;
-    this.currentMode = mode;
-    this.currentPage = 1;
+    // 胶囊选中态切换：背景/文字颜色随 spring 曲线过渡，不闪变
+    this.getUIContext().animateTo({ duration: 350, curve: curves.springMotion() }, () => {
+      this.currentMode = mode;
+      this.currentPage = 1;
+      this.hasMore = true;
+    });
     // 不清 comments：旧模式的评论留在屏上，新模式落库后由 renderFromStore 整体替换
-    this.hasMore = true;
     await this.loadComments();
   }
 

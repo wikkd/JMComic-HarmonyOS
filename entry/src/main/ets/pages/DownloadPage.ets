@@ -1,4 +1,5 @@
 import { common } from '@kit.AbilityKit';
+import { curves } from '@kit.ArkUI';
 import { navPop } from '../common/NavHelper';
 import { DownloadService } from '../network/DownloadService';
 import { ApiService } from '../network/ApiService';
@@ -211,11 +212,13 @@ struct DownloadPage {
       return;
     }
     // 点卡片正文展开/收起章节明细
-    if (this.expandedAlbumId === group.albumId) {
-      this.expandedAlbumId = -1;
-    } else {
-      this.expandedAlbumId = group.albumId;
-    }
+    this.getUIContext().animateTo({ duration: 350, curve: curves.springMotion() }, () => {
+      if (this.expandedAlbumId === group.albumId) {
+        this.expandedAlbumId = -1;
+      } else {
+        this.expandedAlbumId = group.albumId;
+      }
+    });
   }
 
   private toggleSelect(albumId: number): void {
@@ -641,21 +644,26 @@ struct DownloadPage {
 
       // 展开章节明细（非管理态）
       if (!this.manageMode && this.expandedAlbumId === group.albumId) {
-        Divider()
-          .height(1)
-          .color($r('app.color.divider'))
-          .margin({ top: 10 })
+        Column() {
+          Divider()
+            .height(1)
+            .color($r('app.color.divider'))
+            .margin({ top: 10 })
 
-        ForEach(group.tasks, (task: DownloadTask) => {
-          ChapterRow({
-            task: task,
-            onPauseClick: (taskId: string): void => this.onPause(taskId),
-            onResumeClick: (taskId: string): void => this.onResume(taskId),
-            onDeleteClick: (taskId: string): void => {
-              this.onDeleteChapter(taskId);
-            }
-          })
-        }, (task: DownloadTask) => task.taskId)
+          ForEach(group.tasks, (task: DownloadTask) => {
+            ChapterRow({
+              task: task,
+              onPauseClick: (taskId: string): void => this.onPause(taskId),
+              onResumeClick: (taskId: string): void => this.onResume(taskId),
+              onDeleteClick: (taskId: string): void => {
+                this.onDeleteChapter(taskId);
+              }
+            })
+          }, (task: DownloadTask) => task.taskId)
+        }
+        .width('100%')
+        .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 }))
+          .animation({ duration: 250, curve: Curve.EaseOut }))
       }
     }
     .width('100%')
