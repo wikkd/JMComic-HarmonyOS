@@ -3179,7 +3179,7 @@ struct Index {
       .position({ x: 0, y: 0 })
       .width('100%')
       .padding({ left: 16, right: 16, top: this.topSafeHeight + 16, bottom: 4 })
-      .backgroundColor($r('app.color.header_bg'))
+      .backgroundColor($r('app.color.overlay_bg'))
       .backdropBlur(20)
       .zIndex(10)
 
